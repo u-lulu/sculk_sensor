@@ -109,6 +109,12 @@ async def on_ready():
 	asyncio.create_task(role_manager())
 
 @bot.event
+async def on_application_command_error(ctx: discord.ApplicationContext, e):
+	await ctx.channel.send(f"⚠️ A command from {ctx.author.mention} could not be fulfilled due to the following error:\n`{e}`\n-# This error has been logged and reported to the developer. If this continues, please tell Lulu.")
+	log(f"Uncaught exception thrown: {e}",alert=True)
+	raise e
+
+@bot.event
 async def on_message(message: discord.Message):
 	if message.author.id == bridge_user and message.channel.id == bridge_channel:
 		words = message.content.split(" ")
@@ -141,6 +147,7 @@ async def role_manager():
 
 	while True:
 		for m_user in minecraft_timestamps:
+			# TODO: add try except wrapper here to log when this fails for some reason
 			d_user = user_index.get(m_user,None)
 			if d_user is None:
 				#print("Skipped", m_user, "(No associated user)")
