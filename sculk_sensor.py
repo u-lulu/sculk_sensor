@@ -367,6 +367,7 @@ async def activity_list(ctx):
 
 	for i in range(len(pages)):
 		pages[i].set_footer(text=f"Page {i+1} of {len(pages)}")
+		pages[i].color = discord.Color.from_rgb(18, 99, 108)
 
 	if len(pages) > 1:
 		pager = ListPager(pages)
