@@ -53,6 +53,12 @@ del settings_file_data
 user_index = {}
 minecraft_timestamps = {}
 
+def seen_users():
+	return list(minecraft_timestamps.keys())
+
+def associated_users():
+	return list(user_index.keys())
+
 @bot.event
 async def on_ready():
 	try:
@@ -115,8 +121,8 @@ async def on_message(message: discord.Message):
 			minecraft_timestamps[username] = time()
 			print(minecraft_timestamps)
 
-ROLE_INTERVAL = 5 # 10 seconds
-TIME_THRESHOLD = 15 # 10 seconds
+ROLE_INTERVAL = 5 # 5 seconds
+TIME_THRESHOLD = 15 # 15 seconds
 role_loop_started = False
 
 async def role_manager():
@@ -145,12 +151,12 @@ async def role_manager():
 
 			if time_difference <= TIME_THRESHOLD:
 				if managed_role_obj not in member.roles:
-					log("Added role to",member.name)
 					await member.add_roles(managed_role_obj)
+					log(f"Added role to {member.name}")
 			else:
 				if managed_role_obj in member.roles:
-					log("Removed role from",member.name)
 					await member.remove_roles(managed_role_obj)
+					log(f"Removed role from {member.name}")
 
 		await asyncio.sleep(ROLE_INTERVAL)
 
@@ -166,27 +172,33 @@ async def shutdown(ctx):
 		log(f"Shutdown request denied ({ctx.author.id})")
 		await ctx.respond(f"Only <@{ownerid}> may use this command.",ephemeral=True)
 
+async def associate_autocomp(ctx):
+	seen = set(seen_users())
+	associated = set(associated_users())
+	return seen.difference(associated)
+
 @bot.command(description="Associates a minecraft username with a Discord user.")
 async def associate(ctx,
                     discord_user: discord.Option(discord.Member,"The Discord user to associate",required=True),
-					minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True)):
+					minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(associate_autocomp))):
 	minecraft_username = minecraft_username.lower()
 	member_id = discord_user.id
 	user_index[minecraft_username] = member_id
 	await ctx.respond(f"Associated **{discord_user.name}** ({discord_user.id}) with Minecraft username `{minecraft_username}`.")
 
-async def minecraft_username_autocomp(ctx):
-	return list(user_index.keys())
+async def disassociate_autocomp(ctx):
+	return associated_users()
 
 @bot.command(description="Remove an associated Minecraft username from the list.")
 async def disassociate(ctx,
-                    minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(minecraft_username_autocomp))):
+                    minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(disassociate_autocomp))):
 	minecraft_username = minecraft_username.lower()
 	del user_index[minecraft_username]
 	await ctx.respond(f"Disassociated `{minecraft_username}` from any associated Discord user.")
 
 @bot.command(description="Display a list of all associated users and their last activity.")
 async def activity_list(ctx):
+	
 	pass
 
 log("Starting bot session")
