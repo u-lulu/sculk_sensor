@@ -147,28 +147,30 @@ async def role_manager():
 
 	while True:
 		for m_user in minecraft_timestamps:
-			# TODO: add try except wrapper here to log when this fails for some reason
-			d_user = user_index.get(m_user,None)
-			if d_user is None:
-				#print("Skipped", m_user, "(No associated user)")
-				continue
-			timestamp = minecraft_timestamps.get(m_user,0)
-			time_difference = time() - timestamp
-			member = None
 			try:
-				member = await target_server_obj.fetch_member(d_user)
-			except Exception as e:
-				#print("Skipped", m_user, "(Associated user could not be found on server)")
-				continue
+				d_user = user_index.get(m_user,None)
+				if d_user is None:
+					#print("Skipped", m_user, "(No associated user)")
+					continue
+				timestamp = minecraft_timestamps.get(m_user,0)
+				time_difference = time() - timestamp
+				member = None
+				try:
+					member = await target_server_obj.fetch_member(d_user)
+				except Exception as e:
+					#print("Skipped", m_user, "(Associated user could not be found on server)")
+					continue
 
-			if time_difference <= TIME_THRESHOLD:
-				if managed_role_obj not in member.roles:
-					await member.add_roles(managed_role_obj)
-					log(f"Added role to {member.name}")
-			else:
-				if managed_role_obj in member.roles:
-					await member.remove_roles(managed_role_obj)
-					log(f"Removed role from {member.name}")
+				if time_difference <= TIME_THRESHOLD:
+					if managed_role_obj not in member.roles:
+						await member.add_roles(managed_role_obj)
+						log(f"Added role to {member.name}")
+				else:
+					if managed_role_obj in member.roles:
+						await member.remove_roles(managed_role_obj)
+						log(f"Removed role from {member.name}")
+			except Exception as e:
+				log(f"Error managing role for {m_user}/{d_user}: {e}",True)
 
 		await asyncio.sleep(ROLE_INTERVAL)
 
