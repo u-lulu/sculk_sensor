@@ -54,10 +54,16 @@ user_index = {}
 minecraft_timestamps = {}
 
 def seen_users():
-	return list(minecraft_timestamps.keys())
+	return sorted(list(minecraft_timestamps.keys()))
 
 def associated_users():
-	return list(user_index.keys())
+	return sorted(list(user_index.keys()))
+
+def all_users():
+	seen = set(seen_users())
+	associated = set(associated_users())
+	all = seen.union(associated)
+	return sorted(list(all))
 
 @bot.event
 async def on_ready():
@@ -119,7 +125,7 @@ async def on_message(message: discord.Message):
 				return
 
 			minecraft_timestamps[username] = time()
-			print(minecraft_timestamps)
+			#print(minecraft_timestamps)
 
 ROLE_INTERVAL = 5 # 5 seconds
 TIME_THRESHOLD = 15 # 15 seconds
@@ -134,11 +140,10 @@ async def role_manager():
 		role_loop_started = True
 
 	while True:
-		print("Manager loop running...")
 		for m_user in minecraft_timestamps:
 			d_user = user_index.get(m_user,None)
 			if d_user is None:
-				print("Skipped", m_user, "(No associated user)")
+				#print("Skipped", m_user, "(No associated user)")
 				continue
 			timestamp = minecraft_timestamps.get(m_user,0)
 			time_difference = time() - timestamp
@@ -146,7 +151,7 @@ async def role_manager():
 			try:
 				member = await target_server_obj.fetch_member(d_user)
 			except Exception as e:
-				print("Skipped", m_user, "(Associated user could not be found on server)")
+				#print("Skipped", m_user, "(Associated user could not be found on server)")
 				continue
 
 			if time_difference <= TIME_THRESHOLD:
@@ -198,8 +203,77 @@ async def disassociate(ctx,
 
 @bot.command(description="Display a list of all associated users and their last activity.")
 async def activity_list(ctx):
-	
-	pass
+	class ListPager(discord.ui.View):
+		pages = []
+		current_page = 0
+		def __init__(self,pages):
+			super().__init__(timeout=60,disable_on_timeout=True)
+			self.pages = pages
+			self.current_page = 0
+		@discord.ui.button(emoji="⬅️",disabled=True)
+		async def backwards(self,button,interaction):
+			self.enable_all_items()
+			self.current_page = self.current_page - 1
+			if self.current_page <= 0:
+				button.disabled = True
+			await interaction.response.edit_message(embed=self.pages[self.current_page],view=self)
+		@discord.ui.button(emoji="➡️")
+		async def forwards(self,button,interaction):
+			self.enable_all_items()
+			self.current_page = self.current_page + 1
+			if self.current_page >= len(self.pages) - 1:
+				button.disabled = True
+			await interaction.response.edit_message(embed=self.pages[self.current_page],view=self)
+
+	pages = []
+
+	current_page = discord.Embed()
+
+	# <t:{int(time())}:R>
+	max_users_per_page = 2
+	users_added = 0
+	for user in all_users():
+		timestamp = minecraft_timestamps.get(user,0)
+		discord_id = user_index.get(user,None)
+		member_string = None
+		if discord_id is None:
+			member_string = "This username is not associated with a Discord user."
+		else:
+			member = None
+			try:
+				member = await target_server_obj.fetch_member(discord_id)
+			except Exception as e:
+				pass
+
+			member_name = "Unknown Discord User" if member is None else member.name
+			member_string = f"{member_name} ({discord_id})"
+
+		timestamp_string = None
+		if timestamp <= 0:
+			timestamp_string = "This user has not been seen on the server."
+		else:
+			timestamp_string = f"Last seen <t:{int(timestamp)}:R>"
+		
+		current_page.add_field(name=user,value=f"{member_string}\n{timestamp_string}",inline=False)
+		users_added = users_added + 1
+
+		if users_added >= max_users_per_page:
+			pages.append(current_page)
+			current_page = discord.Embed()
+			users_added = 0
+
+	# include last page if we added anyone to it
+	if users_added > 0:
+		pages.append(current_page)
+
+	for i in range(len(pages)):
+		pages[i].set_footer(text=f"Page {i+1} of {len(pages)}")
+
+	if len(pages) > 0:
+		pager = ListPager(pages)
+		await ctx.respond(embed=pages[0],view=pager)
+	else:
+		await ctx.respond("No users are tracked yet!")
 
 log("Starting bot session")
 bot.run(token)
