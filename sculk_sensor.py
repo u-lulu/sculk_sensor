@@ -8,6 +8,8 @@ logging_channel_id = 1145165620082638928
 logging_channel = None
 support_server_id = 1101249440230154300
 support_server_obj = None
+target_server_obj = None
+managed_role_obj = None
 
 def log(msg,alert=False):
 	msg = str(msg).strip()
@@ -43,6 +45,8 @@ settings_file = open('settings.json')
 settings_file_data = json.load(settings_file)
 bridge_channel = settings_file_data["bridge_channel"]
 bridge_user = settings_file_data["bridge_user"]
+target_server_id = settings_file_data["server"]
+managed_role_id = settings_file_data["role"]
 settings_file.close()
 del settings_file_data
 
@@ -68,15 +72,35 @@ async def on_ready():
 	except Exception as e:
 		log(f"Logging channel could not be found: {e}")
 		logging_channel = None
+
+	try:
+		log("Checking for target server...")
+		global target_server_obj
+		target_server_obj = await bot.fetch_guild(target_server_id)
+		log(f"Target server found: {target_server_obj.name} ({target_server_obj.id})")
+	except Exception as e:
+		log(f"Target server could not be found: {e}")
+		target_server_obj = None
+
+	try:
+		log("Checking for managed role...")
+		global managed_role_obj
+		managed_role_obj = await target_server_obj.fetch_role(managed_role_id)
+		log(f"Managed role found: {managed_role_obj.name} ({managed_role_obj.id})")
+	except Exception as e:
+		log(f"Managed role could not be found: {e}")
+		managed_role_obj = None
 	
 	await bot.change_presence(status=discord.Status.online)
 	log(f"{bot.user} is ready and online in {len(bot.guilds)} guilds!")
+
+	asyncio.create_task(role_manager())
 
 @bot.event
 async def on_message(message: discord.Message):
 	if message.author.id == bridge_user and message.channel.id == bridge_channel:
 		words = message.content.split(" ")
-		
+
 		# last word being "joined" means its a join message
 		# colon being present means its a sent message
 		if words[-1] == "joined" or words[0][-1] == ":":
@@ -90,6 +114,45 @@ async def on_message(message: discord.Message):
 
 			minecraft_timestamps[username] = time()
 			print(minecraft_timestamps)
+
+ROLE_INTERVAL = 5 # 10 seconds
+TIME_THRESHOLD = 15 # 10 seconds
+role_loop_started = False
+
+async def role_manager():
+	global role_loop_started
+	if role_loop_started:
+		log("Role manager loop is already running.")
+		return
+	else:
+		role_loop_started = True
+
+	while True:
+		print("Manager loop running...")
+		for m_user in minecraft_timestamps:
+			d_user = user_index.get(m_user,None)
+			if d_user is None:
+				print("Skipped", m_user, "(No associated user)")
+				continue
+			timestamp = minecraft_timestamps.get(m_user,0)
+			time_difference = time() - timestamp
+			member = None
+			try:
+				member = await target_server_obj.fetch_member(d_user)
+			except Exception as e:
+				print("Skipped", m_user, "(Associated user could not be found on server)")
+				continue
+
+			if time_difference <= TIME_THRESHOLD:
+				if managed_role_obj not in member.roles:
+					log("Added role to",member.name)
+					await member.add_roles(managed_role_obj)
+			else:
+				if managed_role_obj in member.roles:
+					log("Removed role from",member.name)
+					await member.remove_roles(managed_role_obj)
+
+		await asyncio.sleep(ROLE_INTERVAL)
 
 @bot.command(description="Shuts down the bot. Will not work unless you own the bot.")
 async def shutdown(ctx):
@@ -110,7 +173,6 @@ async def associate(ctx,
 	minecraft_username = minecraft_username.lower()
 	member_id = discord_user.id
 	user_index[minecraft_username] = member_id
-	print(user_index)
 	await ctx.respond(f"Associated **{discord_user.name}** ({discord_user.id}) with Minecraft username `{minecraft_username}`.")
 
 async def minecraft_username_autocomp(ctx):
@@ -121,7 +183,6 @@ async def disassociate(ctx,
                     minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(minecraft_username_autocomp))):
 	minecraft_username = minecraft_username.lower()
 	del user_index[minecraft_username]
-	print(user_index)
 	await ctx.respond(f"Disassociated `{minecraft_username}` from any associated Discord user.")
 
 @bot.command(description="Display a list of all associated users and their last activity.")
