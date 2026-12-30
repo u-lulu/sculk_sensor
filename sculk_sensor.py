@@ -1,0 +1,90 @@
+import discord
+import json
+import asyncio
+from datetime import datetime, date
+from time import time
+
+logging_channel_id = 1145165620082638928
+logging_channel = None
+support_server_id = 1101249440230154300
+support_server_obj = None
+
+def log(msg,alert=False):
+	msg = str(msg).strip()
+	print(date.today(), datetime.now().strftime("| %H:%M:%S |"), msg)
+	try:
+		if logging_channel is not None and not bot.is_closed():
+			full_msg = f"<t:{int(time())}:R> `{msg}`"
+			if alert:
+				full_msg += f" (<@{ownerid}>)"
+			asyncio.create_task(logging_channel.send(full_msg))
+	except Exception as e:
+		print(date.today(), datetime.now().strftime("| %H:%M:%S |"), f"Could not log previous message: {e}")
+
+# magic spell that gets the bot running
+loop = asyncio.new_event_loop()
+asyncio.set_event_loop(loop)
+
+intents = discord.Intents.default()
+intents.message_content = True
+
+bot = discord.Bot(status=discord.Status.dnd,intents=intents)
+
+log("Loading token")
+token_file = open('token.json')
+token_file_data = json.load(token_file)
+ownerid = token_file_data["owner_id"]
+token = token_file_data["token"]
+token_file.close()
+del token_file_data
+
+log("Loading settings")
+settings_file = open('settings.json')
+settings_file_data = json.load(settings_file)
+bridge_channel = settings_file_data["bridge_channel"]
+bridge_user = settings_file_data["bridge_user"]
+settings_file.close()
+del settings_file_data
+
+@bot.event
+async def on_ready():
+	try:
+		log("Checking for support server...")
+		global support_server_obj
+		support_server_obj = await bot.fetch_guild(support_server_id)
+		log(f"Support server found: {support_server_obj.name} ({support_server_obj.id})")
+	except Exception as e:
+		log(f"Support server could not be found: {e}")
+		support_server_obj = None
+
+	try:
+		log("Checking for logging channel...")
+		global logging_channel
+		logging_channel = await bot.fetch_channel(logging_channel_id)
+		log(f"Hello logging channel!: {logging_channel.name} ({logging_channel.id})")
+	except Exception as e:
+		log(f"Logging channel could not be found: {e}")
+		logging_channel = None
+	
+	await bot.change_presence(status=discord.Status.online)
+	log(f"{bot.user} is ready and online in {len(bot.guilds)} guilds!")
+
+@bot.event
+async def on_message(message: discord.Message):
+	if message.author.id == bridge_user and message.channel.id == bridge_channel:
+		pass
+
+@bot.command(description="Shuts down the bot. Will not work unless you own the bot.")
+async def shutdown(ctx):
+	if ctx.author.id == ownerid:
+		log(f"Shutdown request accepted ({ctx.author.id})")
+		await ctx.defer()
+		await bot.change_presence(status=discord.Status.dnd)
+		await ctx.respond(f"Restarting.")
+		await bot.close()
+	else:
+		log(f"Shutdown request denied ({ctx.author.id})")
+		await ctx.respond(f"Only <@{ownerid}> may use this command.",ephemeral=True)
+
+log("Starting bot session")
+bot.run(token)
