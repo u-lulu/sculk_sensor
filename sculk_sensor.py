@@ -147,8 +147,35 @@ async def on_message(message: discord.Message):
 			#print(minecraft_timestamps)
 
 ROLE_INTERVAL = 5 # 5 seconds
-TIME_THRESHOLD = 15 # 15 seconds
+TIME_THRESHOLD = 900 # 15 minutes
 role_loop_started = False
+
+async def update_roles():
+	for m_user in minecraft_timestamps:
+		try:
+			d_user = user_index.get(m_user,None)
+			if d_user is None:
+				#print("Skipped", m_user, "(No associated user)")
+				continue
+			timestamp = minecraft_timestamps.get(m_user,0)
+			time_difference = time() - timestamp
+			member = None
+			try:
+				member = await target_server_obj.fetch_member(d_user)
+			except Exception as e:
+				#print("Skipped", m_user, "(Associated user could not be found on server)")
+				continue
+
+			if time_difference <= TIME_THRESHOLD:
+				if managed_role_obj not in member.roles:
+					await member.add_roles(managed_role_obj)
+					log(f"Added role to {member.name}")
+			else:
+				if managed_role_obj in member.roles:
+					await member.remove_roles(managed_role_obj)
+					log(f"Removed role from {member.name}")
+		except Exception as e:
+			log(f"Error managing role for {m_user}/{d_user}: {e}",True)
 
 async def role_manager():
 	global role_loop_started
@@ -159,32 +186,7 @@ async def role_manager():
 		role_loop_started = True
 
 	while True:
-		for m_user in minecraft_timestamps:
-			try:
-				d_user = user_index.get(m_user,None)
-				if d_user is None:
-					#print("Skipped", m_user, "(No associated user)")
-					continue
-				timestamp = minecraft_timestamps.get(m_user,0)
-				time_difference = time() - timestamp
-				member = None
-				try:
-					member = await target_server_obj.fetch_member(d_user)
-				except Exception as e:
-					#print("Skipped", m_user, "(Associated user could not be found on server)")
-					continue
-
-				if time_difference <= TIME_THRESHOLD:
-					if managed_role_obj not in member.roles:
-						await member.add_roles(managed_role_obj)
-						log(f"Added role to {member.name}")
-				else:
-					if managed_role_obj in member.roles:
-						await member.remove_roles(managed_role_obj)
-						log(f"Removed role from {member.name}")
-			except Exception as e:
-				log(f"Error managing role for {m_user}/{d_user}: {e}",True)
-
+		await update_roles()
 		await asyncio.sleep(ROLE_INTERVAL)
 
 @bot.command(description="Shuts down the bot. Will not work unless you own the bot.")
@@ -213,6 +215,7 @@ async def associate(ctx,
 	user_index[minecraft_username] = member_id
 	await ctx.respond(f"Associated **{discord_user.name}** ({discord_user.id}) with Minecraft username `{minecraft_username}`.")
 	save_data()
+	await update_roles()
 
 async def disassociate_autocomp(ctx):
 	return associated_users()
@@ -221,9 +224,19 @@ async def disassociate_autocomp(ctx):
 async def disassociate(ctx,
                     minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(disassociate_autocomp))):
 	minecraft_username = minecraft_username.lower()
+	existing_user = user_index.get(minecraft_username,None)
 	del user_index[minecraft_username]
 	await ctx.respond(f"Disassociated `{minecraft_username}` from any associated Discord user.")
 	save_data()
+	if existing_user:
+		member = None
+		try:
+			member = await target_server_obj.fetch_member(existing_user)
+		except Exception as e:
+			return
+		if member and managed_role_obj in member.roles:
+			await member.remove_roles(managed_role_obj)
+			log(f"Removed role from {member.name}")
 
 async def unsee_autocomp(ctx):
 	return seen_users()
@@ -235,6 +248,7 @@ async def unsee(ctx,
 	del minecraft_timestamps[minecraft_username]
 	await ctx.respond(f"Cleared last seen time for `{minecraft_username}`.")
 	save_data()
+	await update_roles()
 
 @bot.command(description="Display a list of all associated users and their last activity.")
 async def activity_list(ctx):
