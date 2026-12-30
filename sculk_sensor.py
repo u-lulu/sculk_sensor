@@ -76,10 +76,13 @@ async def on_ready():
 async def on_message(message: discord.Message):
 	if message.author.id == bridge_user and message.channel.id == bridge_channel:
 		words = message.content.split(" ")
+		
+		# last word being "joined" means its a join message
+		# colon being present means its a sent message
 		if words[-1] == "joined" or words[0][-1] == ":":
-			# last word being "joined" means its a join message
-			# colon being present means its a sent message
-			username = words[0].replace(":","").lower() # strip colon from username if there is one
+			# strip colon from username if there is one
+			# only handle usernames as a lowercase
+			username = words[0].replace(":","").lower()
 
 			if username == "server":
 				# system messages get skipped
@@ -108,7 +111,22 @@ async def associate(ctx,
 	member_id = discord_user.id
 	user_index[minecraft_username] = member_id
 	print(user_index)
-	await ctx.respond(f"Associated {discord_user.mention} with Minecraft username `{minecraft_username}`")
+	await ctx.respond(f"Associated **{discord_user.name}** ({discord_user.id}) with Minecraft username `{minecraft_username}`.")
+
+async def minecraft_username_autocomp(ctx):
+	return list(user_index.keys())
+
+@bot.command(description="Remove an associated Minecraft username from the list.")
+async def disassociate(ctx,
+                    minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(minecraft_username_autocomp))):
+	minecraft_username = minecraft_username.lower()
+	del user_index[minecraft_username]
+	print(user_index)
+	await ctx.respond(f"Disassociated `{minecraft_username}` from any associated Discord user.")
+
+@bot.command(description="Display a list of all associated users and their last activity.")
+async def activity_list(ctx):
+	pass
 
 log("Starting bot session")
 bot.run(token)
