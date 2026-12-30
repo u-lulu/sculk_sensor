@@ -335,10 +335,10 @@ async def activity_list(ctx):
 		timestamp = minecraft_timestamps.get(user,0)
 		discord_id = user_index.get(user,None)
 		member_string = None
+		member = None
 		if discord_id is None:
 			member_string = "-# *This username is not associated with a Discord user.*"
 		else:
-			member = None
 			try:
 				member = await target_server_obj.fetch_member(discord_id)
 			except Exception as e:
@@ -352,8 +352,15 @@ async def activity_list(ctx):
 			timestamp_string = "-# *This user has not been seen on the server.*"
 		else:
 			timestamp_string = f"Last seen <t:{int(timestamp)}:R>"
+
+		active_string = None
+		if managed_role_obj in member.roles:
+			active_string = "-# Active ✅"
+		else:
+			active_string = "-# Inactive ❌"
+
 		
-		current_page.add_field(name=user,value=f"{member_string}\n{timestamp_string}",inline=False)
+		current_page.add_field(name=user,value=f"{member_string}\n{timestamp_string}\n{active_string}",inline=False)
 		users_added = users_added + 1
 
 		if users_added >= max_users_per_page:
