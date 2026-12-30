@@ -46,6 +46,9 @@ bridge_user = settings_file_data["bridge_user"]
 settings_file.close()
 del settings_file_data
 
+user_index = {}
+minecraft_timestamps = {}
+
 @bot.event
 async def on_ready():
 	try:
@@ -72,7 +75,18 @@ async def on_ready():
 @bot.event
 async def on_message(message: discord.Message):
 	if message.author.id == bridge_user and message.channel.id == bridge_channel:
-		pass
+		words = message.content.split(" ")
+		if words[-1] == "joined" or words[0][-1] == ":":
+			# last word being "joined" means its a join message
+			# colon being present means its a sent message
+			username = words[0].replace(":","").lower() # strip colon from username if there is one
+
+			if username == "server":
+				# system messages get skipped
+				return
+
+			minecraft_timestamps[username] = time()
+			print(minecraft_timestamps)
 
 @bot.command(description="Shuts down the bot. Will not work unless you own the bot.")
 async def shutdown(ctx):
@@ -85,6 +99,16 @@ async def shutdown(ctx):
 	else:
 		log(f"Shutdown request denied ({ctx.author.id})")
 		await ctx.respond(f"Only <@{ownerid}> may use this command.",ephemeral=True)
+
+@bot.command(description="Associates a minecraft username with a Discord user.")
+async def associate(ctx,
+                    discord_user: discord.Option(discord.Member,"The Discord user to associate",required=True),
+					minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True)):
+	minecraft_username = minecraft_username.lower()
+	member_id = discord_user.id
+	user_index[minecraft_username] = member_id
+	print(user_index)
+	await ctx.respond(f"Associated {discord_user.mention} with Minecraft username `{minecraft_username}`")
 
 log("Starting bot session")
 bot.run(token)
