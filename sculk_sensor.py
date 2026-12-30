@@ -52,6 +52,7 @@ staff_role_id = settings_file_data["staff_role"]
 settings_file.close()
 del settings_file_data
 
+log("Loading data")
 user_index = {}
 minecraft_timestamps = {}
 try:
@@ -65,7 +66,7 @@ except:
 def save_data():
 	with open('data.json','w') as f:
 		json.dump({"user_index":user_index,"minecraft_timestamps":minecraft_timestamps},f)
-	log("Data saved")
+	log(f"Data saved ({len(user_index)} associated users, {len(minecraft_timestamps)} seen users)")
 
 def seen_users():
 	return sorted(list(minecraft_timestamps.keys()))
@@ -125,6 +126,18 @@ async def on_ready():
 	log(f"{bot.user} is ready and online in {len(bot.guilds)} guilds!")
 
 	asyncio.create_task(role_manager())
+
+@bot.event
+async def on_application_command(ctx):
+	args = []
+	if ctx.selected_options is not None:
+		for argument in ctx.selected_options:
+			args.append(f"{argument['name']}:{argument['value']}")
+	args = ' '.join(args)
+	if len(args) > 0:
+		log(f"/{ctx.command.qualified_name} {args}")
+	else:
+		log(f"/{ctx.command.qualified_name}")
 
 @bot.event
 async def on_application_command_error(ctx: discord.ApplicationContext, e):
