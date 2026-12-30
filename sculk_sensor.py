@@ -165,7 +165,7 @@ async def shutdown(ctx):
 	if ctx.author.id == ownerid:
 		log(f"Shutdown request accepted ({ctx.author.id})")
 		await ctx.defer()
-		await bot.change_presence(status=discord.Status.dnd)
+		await bot.change_presence(status=discord.Status.offline)
 		await ctx.respond(f"Restarting.")
 		await bot.close()
 	else:
