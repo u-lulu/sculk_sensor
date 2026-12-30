@@ -245,7 +245,7 @@ async def associate_autocomp(ctx):
 @bot.command(description="Associates a minecraft username with a Discord user.")
 async def associate(ctx,
                     discord_user: discord.Option(discord.Member,"The Discord user to associate",required=True),
-					minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(associate_autocomp))):
+					minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,required=True,autocomplete=discord.utils.basic_autocomplete(associate_autocomp))):
 
 	if await authority_check(ctx):
 		return
@@ -262,7 +262,7 @@ async def disassociate_autocomp(ctx):
 
 @bot.command(description="Remove an associated Minecraft username from the list.")
 async def disassociate(ctx,
-                    minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(disassociate_autocomp))):
+                    minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,required=True,autocomplete=discord.utils.basic_autocomplete(disassociate_autocomp))):
 
 	if await authority_check(ctx):
 		return
@@ -287,7 +287,7 @@ async def unsee_autocomp(ctx):
 
 @bot.command(description="Clear a user's last seen time.")
 async def unsee(ctx,
-                    minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(unsee_autocomp))):
+                    minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,required=True,autocomplete=discord.utils.basic_autocomplete(unsee_autocomp))):
 	
 	if await authority_check(ctx):
 		return
