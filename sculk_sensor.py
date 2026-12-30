@@ -152,8 +152,8 @@ async def on_message(message: discord.Message):
 			save_data()
 			#print(minecraft_timestamps)
 
-ROLE_INTERVAL = 5 # 5 seconds
-TIME_THRESHOLD = 900 # 15 minutes
+ROLE_INTERVAL = 86400 # 1 day
+TIME_THRESHOLD = 7776000 # 3 months
 role_loop_started = False
 
 async def update_roles():
