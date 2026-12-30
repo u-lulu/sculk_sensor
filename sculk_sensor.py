@@ -336,7 +336,7 @@ async def activity_list(ctx):
 		discord_id = user_index.get(user,None)
 		member_string = None
 		if discord_id is None:
-			member_string = "This username is not associated with a Discord user."
+			member_string = "-# *This username is not associated with a Discord user.*"
 		else:
 			member = None
 			try:
@@ -344,12 +344,12 @@ async def activity_list(ctx):
 			except Exception as e:
 				pass
 
-			member_name = "Unknown Discord User" if member is None else member.name
+			member_name = "Unknown Discord User" if member is None else member.mention
 			member_string = f"{member_name} ({discord_id})"
 
 		timestamp_string = None
 		if timestamp <= 0:
-			timestamp_string = "This user has not been seen on the server."
+			timestamp_string = "-# *This user has not been seen on the server.*"
 		else:
 			timestamp_string = f"Last seen <t:{int(timestamp)}:R>"
 		
