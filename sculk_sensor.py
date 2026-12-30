@@ -210,6 +210,9 @@ async def role_manager():
 
 # returns True if not staff, False if staff
 async def authority_check(ctx):
+	if ctx.author.id == ownerid:
+		return False
+
 	try:
 		member = await target_server_obj.fetch_member(ctx.author.id)
 		if staff_role_obj in member.roles:
