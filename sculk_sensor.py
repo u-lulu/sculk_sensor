@@ -194,6 +194,7 @@ async def shutdown(ctx):
 	if ctx.author.id == ownerid:
 		log(f"Shutdown request accepted ({ctx.author.id})")
 		await ctx.defer()
+		save_data()
 		await bot.change_presence(status=discord.Status.offline)
 		await ctx.respond(f"Restarting.")
 		await bot.close()
@@ -278,8 +279,7 @@ async def activity_list(ctx):
 
 	current_page = discord.Embed()
 
-	# <t:{int(time())}:R>
-	max_users_per_page = 2
+	max_users_per_page = 10
 	users_added = 0
 	for user in all_users():
 		timestamp = minecraft_timestamps.get(user,0)
