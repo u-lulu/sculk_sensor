@@ -183,3 +183,4 @@ cython_debug/
 token.json
 data.json
 settings.json
+real_settings.json
