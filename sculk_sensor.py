@@ -197,9 +197,14 @@ async def role_manager():
 
 # returns True if not staff, False if staff
 async def authority_check(ctx):
-	if staff_role_obj in ctx.author.roles:
-		return False
-	else:
+	try:
+		member = await target_server_obj.fetch_member(ctx.author.id)
+		if staff_role_obj in member.roles:
+			return False
+		else:
+			await ctx.respond("You may not use this command.",ephemeral=True)
+			return True
+	except:
 		await ctx.respond("You may not use this command.",ephemeral=True)
 		return True
 
