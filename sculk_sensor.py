@@ -354,7 +354,7 @@ async def activity_list(ctx):
 			timestamp_string = f"Last seen <t:{int(timestamp)}:R>"
 
 		active_string = None
-		if managed_role_obj in member.roles:
+		if member and (managed_role_obj in member.roles):
 			active_string = "-# Active ✅"
 		else:
 			active_string = "-# Inactive ❌"
