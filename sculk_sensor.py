@@ -148,14 +148,14 @@ async def on_application_command_error(ctx: discord.ApplicationContext, e):
 @bot.event
 async def on_message(message: discord.Message):
 	if message.author.id == bridge_user and message.channel.id == bridge_channel:
+		if ":" in message.content:
+			# ignore chat messages
+			return
 		words = message.content.split(" ")
 
-		# last word being "joined" means its a join message
-		# colon being present means its a sent message
-		if words[-1] == "joined" or words[0][-1] == ":":
-			# strip colon from username if there is one
+		if words[-1] == "joined" or words[-1] == "left":
 			# only handle usernames as a lowercase
-			username = words[0].replace(":","").lower()
+			username = words[0].lower()
 
 			if username == "server":
 				# system messages get skipped
