@@ -52,6 +52,18 @@ del settings_file_data
 
 user_index = {}
 minecraft_timestamps = {}
+try:
+	with open('data.json') as f:
+		data = json.load(f)
+		user_index = data.get("user_index",{})
+		minecraft_timestamps = data.get("minecraft_timestamps",{})
+except:
+	pass
+
+def save_data():
+	with open('data.json','w') as f:
+		json.dump({"user_index":user_index,"minecraft_timestamps":minecraft_timestamps},f)
+	log("Data saved")
 
 def seen_users():
 	return sorted(list(minecraft_timestamps.keys()))
@@ -131,6 +143,7 @@ async def on_message(message: discord.Message):
 				return
 
 			minecraft_timestamps[username] = time()
+			save_data()
 			#print(minecraft_timestamps)
 
 ROLE_INTERVAL = 5 # 5 seconds
@@ -199,6 +212,7 @@ async def associate(ctx,
 	member_id = discord_user.id
 	user_index[minecraft_username] = member_id
 	await ctx.respond(f"Associated **{discord_user.name}** ({discord_user.id}) with Minecraft username `{minecraft_username}`.")
+	save_data()
 
 async def disassociate_autocomp(ctx):
 	return associated_users()
@@ -209,6 +223,18 @@ async def disassociate(ctx,
 	minecraft_username = minecraft_username.lower()
 	del user_index[minecraft_username]
 	await ctx.respond(f"Disassociated `{minecraft_username}` from any associated Discord user.")
+	save_data()
+
+async def unsee_autocomp(ctx):
+	return seen_users()
+
+@bot.command(description="Clear a user's last seen time.")
+async def unsee(ctx,
+                    minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(unsee_autocomp))):
+	minecraft_username = minecraft_username.lower()
+	del minecraft_timestamps[minecraft_username]
+	await ctx.respond(f"Cleared last seen time for `{minecraft_username}`.")
+	save_data()
 
 @bot.command(description="Display a list of all associated users and their last activity.")
 async def activity_list(ctx):
@@ -278,9 +304,11 @@ async def activity_list(ctx):
 	for i in range(len(pages)):
 		pages[i].set_footer(text=f"Page {i+1} of {len(pages)}")
 
-	if len(pages) > 0:
+	if len(pages) > 1:
 		pager = ListPager(pages)
 		await ctx.respond(embed=pages[0],view=pager)
+	elif len(pages) == 1:
+		await ctx.respond(embed=pages[0])
 	else:
 		await ctx.respond("No users are tracked yet!")
 
