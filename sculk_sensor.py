@@ -10,6 +10,7 @@ support_server_id = 1101249440230154300
 support_server_obj = None
 target_server_obj = None
 managed_role_obj = None
+staff_role_obj = None
 
 def log(msg,alert=False):
 	msg = str(msg).strip()
@@ -47,6 +48,7 @@ bridge_channel = settings_file_data["bridge_channel"]
 bridge_user = settings_file_data["bridge_user"]
 target_server_id = settings_file_data["server"]
 managed_role_id = settings_file_data["role"]
+staff_role_id = settings_file_data["staff_role"]
 settings_file.close()
 del settings_file_data
 
@@ -80,7 +82,6 @@ def all_users():
 @bot.event
 async def on_ready():
 	try:
-		log("Checking for support server...")
 		global support_server_obj
 		support_server_obj = await bot.fetch_guild(support_server_id)
 		log(f"Support server found: {support_server_obj.name} ({support_server_obj.id})")
@@ -89,7 +90,6 @@ async def on_ready():
 		support_server_obj = None
 
 	try:
-		log("Checking for logging channel...")
 		global logging_channel
 		logging_channel = await bot.fetch_channel(logging_channel_id)
 		log(f"Hello logging channel!: {logging_channel.name} ({logging_channel.id})")
@@ -98,7 +98,6 @@ async def on_ready():
 		logging_channel = None
 
 	try:
-		log("Checking for target server...")
 		global target_server_obj
 		target_server_obj = await bot.fetch_guild(target_server_id)
 		log(f"Target server found: {target_server_obj.name} ({target_server_obj.id})")
@@ -107,13 +106,20 @@ async def on_ready():
 		target_server_obj = None
 
 	try:
-		log("Checking for managed role...")
 		global managed_role_obj
 		managed_role_obj = await target_server_obj.fetch_role(managed_role_id)
 		log(f"Managed role found: {managed_role_obj.name} ({managed_role_obj.id})")
 	except Exception as e:
 		log(f"Managed role could not be found: {e}")
 		managed_role_obj = None
+
+	try:
+		global staff_role_obj
+		staff_role_obj = await target_server_obj.fetch_role(staff_role_id)
+		log(f"Staff role found: {staff_role_obj.name} ({staff_role_obj.id})")
+	except Exception as e:
+		log(f"Staff role could not be found: {e}")
+		staff_role_obj = None
 	
 	await bot.change_presence(status=discord.Status.online)
 	log(f"{bot.user} is ready and online in {len(bot.guilds)} guilds!")
@@ -189,6 +195,14 @@ async def role_manager():
 		await update_roles()
 		await asyncio.sleep(ROLE_INTERVAL)
 
+# returns True if not staff, False if staff
+async def authority_check(ctx):
+	if staff_role_obj in ctx.author.roles:
+		return False
+	else:
+		await ctx.respond("You may not use this command.",ephemeral=True)
+		return True
+
 @bot.command(description="Shuts down the bot. Will not work unless you own the bot.")
 async def shutdown(ctx):
 	if ctx.author.id == ownerid:
@@ -211,6 +225,10 @@ async def associate_autocomp(ctx):
 async def associate(ctx,
                     discord_user: discord.Option(discord.Member,"The Discord user to associate",required=True),
 					minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(associate_autocomp))):
+
+	if await authority_check(ctx):
+		return
+	
 	minecraft_username = minecraft_username.lower()
 	member_id = discord_user.id
 	user_index[minecraft_username] = member_id
@@ -224,6 +242,10 @@ async def disassociate_autocomp(ctx):
 @bot.command(description="Remove an associated Minecraft username from the list.")
 async def disassociate(ctx,
                     minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(disassociate_autocomp))):
+
+	if await authority_check(ctx):
+		return
+	
 	minecraft_username = minecraft_username.lower()
 	existing_user = user_index.get(minecraft_username,None)
 	del user_index[minecraft_username]
@@ -245,6 +267,10 @@ async def unsee_autocomp(ctx):
 @bot.command(description="Clear a user's last seen time.")
 async def unsee(ctx,
                     minecraft_username: discord.Option(str,"The Minecraft username to associate",min_length=3,max_length=16,required=True,autocomplete=discord.utils.basic_autocomplete(unsee_autocomp))):
+	
+	if await authority_check(ctx):
+		return
+	
 	minecraft_username = minecraft_username.lower()
 	del minecraft_timestamps[minecraft_username]
 	await ctx.respond(f"Cleared last seen time for `{minecraft_username}`.")
@@ -253,6 +279,10 @@ async def unsee(ctx,
 
 @bot.command(description="Display a list of all associated users and their last activity.")
 async def activity_list(ctx):
+
+	if await authority_check(ctx):
+		return
+
 	class ListPager(discord.ui.View):
 		pages = []
 		current_page = 0
@@ -276,11 +306,10 @@ async def activity_list(ctx):
 			await interaction.response.edit_message(embed=self.pages[self.current_page],view=self)
 
 	pages = []
-
 	current_page = discord.Embed()
-
 	max_users_per_page = 10
 	users_added = 0
+	
 	for user in all_users():
 		timestamp = minecraft_timestamps.get(user,0)
 		discord_id = user_index.get(user,None)
