@@ -304,6 +304,8 @@ async def activity_list(ctx):
 	if await authority_check(ctx):
 		return
 
+	await ctx.defer()
+
 	class ListPager(discord.ui.View):
 		pages = []
 		current_page = 0
