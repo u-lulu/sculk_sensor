@@ -68,17 +68,23 @@ def save_data():
 		json.dump({"user_index":user_index,"minecraft_timestamps":minecraft_timestamps},f)
 	log(f"Data saved ({len(user_index)} associated users, {len(minecraft_timestamps)} seen users)")
 
-def seen_users():
+def seen_users() -> list[str]:
 	return sorted(list(minecraft_timestamps.keys()))
 
-def associated_users():
+def associated_users() -> list[str]:
 	return sorted(list(user_index.keys()))
 
-def all_users():
+def all_users() -> list[str]:
 	seen = set(seen_users())
 	associated = set(associated_users())
 	all = seen.union(associated)
 	return sorted(list(all))
+
+def escape_formatting(input: str) -> str:
+	formatting_chars = "_*#-"
+	for char in formatting_chars:
+		input = input.replace(char,f"\{char}")
+	return input
 
 @bot.event
 async def on_ready():
@@ -169,7 +175,8 @@ ROLE_INTERVAL = 86400 # 1 day
 TIME_THRESHOLD = 7776000 # 3 months
 role_loop_started = False
 
-async def update_roles():
+async def update_roles() -> int:
+	updates_done = 0
 	for m_user in minecraft_timestamps:
 		try:
 			d_user = user_index.get(m_user,None)
@@ -189,12 +196,15 @@ async def update_roles():
 				if managed_role_obj not in member.roles:
 					await member.add_roles(managed_role_obj)
 					log(f"Added role to {member.name}")
+					updates_done += 1
 			else:
 				if managed_role_obj in member.roles:
 					await member.remove_roles(managed_role_obj)
 					log(f"Removed role from {member.name}")
+					updates_done += 1
 		except Exception as e:
 			log(f"Error managing role for {m_user}/{d_user}: {e}",True)
+	return updates_done
 
 async def role_manager():
 	global role_loop_started
@@ -209,7 +219,7 @@ async def role_manager():
 		await asyncio.sleep(ROLE_INTERVAL)
 
 # returns True if not staff, False if staff
-async def authority_check(ctx):
+async def authority_check(ctx) -> bool:
 	if ctx.author.id == ownerid:
 		return False
 
@@ -237,10 +247,10 @@ async def shutdown(ctx):
 		log(f"Shutdown request denied ({ctx.author.id})")
 		await ctx.respond(f"Only <@{ownerid}> may use this command.",ephemeral=True)
 
-async def associate_autocomp(ctx):
+async def associate_autocomp(ctx) -> list[str]:
 	seen = set(seen_users())
 	associated = set(associated_users())
-	return seen.difference(associated)
+	return sorted(list(seen.difference(associated)))
 
 @bot.command(description="Associates a minecraft username with a Discord user.")
 async def associate(ctx,
@@ -257,7 +267,7 @@ async def associate(ctx,
 	save_data()
 	await update_roles()
 
-async def disassociate_autocomp(ctx):
+async def disassociate_autocomp(ctx) -> list[str]:
 	return associated_users()
 
 @bot.command(description="Remove an associated Minecraft username from the list.")
@@ -282,7 +292,7 @@ async def disassociate(ctx,
 			await member.remove_roles(managed_role_obj)
 			log(f"Removed role from {member.name}")
 
-async def unsee_autocomp(ctx):
+async def unsee_autocomp(ctx) -> list[str]:
 	return seen_users()
 
 @bot.command(description="Clear a user's last seen time.")
@@ -364,8 +374,8 @@ async def activity_list(ctx):
 		else:
 			active_string = "-# No user ⁉️"
 
-		
-		current_page.add_field(name=user,value=f"{member_string}\n{timestamp_string}\n{active_string}",inline=False)
+		display_user = escape_formatting(user)
+		current_page.add_field(name=display_user,value=f"{member_string}\n{timestamp_string}\n{active_string}",inline=False)
 		users_added = users_added + 1
 
 		if users_added >= max_users_per_page:
